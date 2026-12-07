@@ -1358,12 +1358,12 @@ export class FloorplanElement extends LitElement {
     const hassEntity = this.hass.states[entityId];
     const isFloorplanVariable = entityId.split('.')[0] === 'floorplan';
 
-    if (hassEntity || isFloorplanVariable) {
-      targetEntities.push({ entityId: entityId, elementIds: elementIds });
-    } else {
+    // Keep the rule even if HA hasn't sent the entity yet (e.g. HA still starting): it is handled when it appears.
+    targetEntities.push({ entityId: entityId, elementIds: elementIds });
+    if (!hassEntity && !isFloorplanVariable) {
       this.logWarning(
         'CONFIG',
-        `Cannot find '${entityId}' in Home Assistant entities`
+        `Cannot find '${entityId}' in Home Assistant entities (yet)`
       );
     }
   }
@@ -1596,10 +1596,10 @@ export class FloorplanElement extends LitElement {
         if (entityInfo) {
           const entityState = this.hass.states[entityId];
 
-          if (isInitialLoad) {
+          if (isInitialLoad || !entityInfo.lastState) {
             this.logDebug(
               'STATE',
-              `${entityId}: ${entityState.state} (initial load)`
+              `${entityId}: ${entityState.state} (${isInitialLoad ? 'initial load' : 'first seen'})`
             );
             if (!changedEntityIds.has(entityId)) {
               changedEntityIds.add(entityId);
@@ -1709,6 +1709,7 @@ export class FloorplanElement extends LitElement {
   ): void {
     const entityId = entityInfo.entityId as string;
     const entityState = this.hass.states[entityId];
+    if (!entityState) return; // entity not in Home Assistant (yet)
 
     for (const ruleInfo of entityInfo.ruleInfos) {
       if (ruleInfo.rule.hover_action) {
