@@ -334,8 +334,7 @@ export class FloorplanElement extends LitElement {
           config,
           this.isDemo,
           this.examplespath,
-          useCache,
-          this.hass
+          useCache
         );
       } catch (err) {
         this.logError('CONFIG', `Error loading config: ${config}`);
@@ -533,8 +532,7 @@ export class FloorplanElement extends LitElement {
         stylesheetUrl,
         this.isDemo,
         this.examplespath,
-        useCache,
-        this.hass
+        useCache
       );
     } catch (err) {
       this.logError('STYLESHEET', `Error loading stylesheet: ${stylesheetUrl}`);

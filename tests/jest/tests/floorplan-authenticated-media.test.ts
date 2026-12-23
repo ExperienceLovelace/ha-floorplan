@@ -9,35 +9,30 @@ describe('Authenticated media resources', () => {
     jest.restoreAllMocks();
   });
 
-  it.each(['svg', 'css'])(
-    'authenticates a protected %s and preserves query/cache options',
-    async (extension) => {
-      const fetchWithAuth = jest
-        .fn<NonNullable<HomeAssistant['fetchWithAuth']>>()
-        .mockResolvedValue(new Response('private resource'));
-      const publicFetch = jest.spyOn(globalThis, 'fetch');
+  it('authenticates a protected SVG and preserves query/cache options', async () => {
+    const fetchWithAuth = jest
+      .fn<NonNullable<HomeAssistant['fetchWithAuth']>>()
+      .mockResolvedValue(new Response('private resource'));
+    const publicFetch = jest.spyOn(globalThis, 'fetch');
 
-      await expect(
-        Utils.fetchText(
-          `/media/local/floorplan/home.${extension}?variant=night`,
-          false,
-          '',
-          false,
-          { fetchWithAuth }
-        )
-      ).resolves.toBe('private resource');
+    await expect(
+      Utils.fetchText(
+        '/media/local/floorplan/home.svg?variant=night',
+        false,
+        '',
+        false,
+        { fetchWithAuth }
+      )
+    ).resolves.toBe('private resource');
 
-      expect(fetchWithAuth).toHaveBeenCalledWith(
-        expect.stringMatching(
-          new RegExp(
-            `^/media/local/floorplan/home\\.${extension}\\?variant=night&_=\\d+$`
-          )
-        ),
-        { cache: 'no-store' }
-      );
-      expect(publicFetch).not.toHaveBeenCalled();
-    }
-  );
+    expect(fetchWithAuth).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^\/media\/local\/floorplan\/home\.svg\?variant=night&_=\d+$/
+      ),
+      { cache: 'no-store' }
+    );
+    expect(publicFetch).not.toHaveBeenCalled();
+  });
 
   it('supports absolute same-origin URLs with browser caching enabled', async () => {
     const fetchWithAuth = jest
@@ -58,6 +53,7 @@ describe('Authenticated media resources', () => {
 
   it.each([
     ['/local/floorplan/home.svg', false],
+    ['/local/floorplan/home.css', false],
     ['https://assets.example/media/local/home.svg', false],
     ['//assets.example/media/local/home.svg', false],
     ['http://localhost:8081/media/local/home.svg', false],
@@ -96,15 +92,16 @@ describe('Authenticated media resources', () => {
     expect(publicFetch).not.toHaveBeenCalled();
   });
 
-  it('loads the SVG and stylesheet through the card authentication context', async () => {
+  it('authenticates the SVG while keeping the separate public stylesheet unchanged', async () => {
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path id="room"/></svg>';
     const css = '#room { fill: blue; }';
     const fetchWithAuth = jest
       .fn<NonNullable<HomeAssistant['fetchWithAuth']>>()
-      .mockImplementation(
-        async (path) => new Response(path.includes('.css') ? css : svg)
-      );
+      .mockResolvedValue(new Response(svg));
+    const publicFetch = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(css));
     const hass: HomeAssistant = {
       states: {},
       dockedSidebar: 'auto',
@@ -125,7 +122,7 @@ describe('Authenticated media resources', () => {
         location: '/media/local/floorplan/home.svg',
         cache: true,
       });
-      await element.loadStyleSheet('/media/local/floorplan/home.css');
+      await element.loadStyleSheet('/local/floorplan/home.css');
       expect(loaded.querySelector('#room')).not.toBeNull();
       expect(
         Array.from(
@@ -133,7 +130,12 @@ describe('Authenticated media resources', () => {
           (style) => style.textContent
         )
       ).toContain(css);
-      expect(fetchWithAuth).toHaveBeenCalledTimes(2);
+      expect(fetchWithAuth).toHaveBeenCalledTimes(1);
+      expect(publicFetch).toHaveBeenCalledTimes(1);
+      expect(publicFetch.mock.calls[0][0]).toHaveProperty(
+        'url',
+        expect.stringContaining('/local/floorplan/home.css')
+      );
     } finally {
       element.remove();
     }
@@ -142,19 +144,25 @@ describe('Authenticated media resources', () => {
   it('waits for the initial HA context when configuration arrives first', async () => {
     const fetchWithAuth = jest
       .fn<NonNullable<HomeAssistant['fetchWithAuth']>>()
-      .mockImplementation(
-        async (path) =>
-          new Response(
-            path.includes('.yaml')
-              ? 'image: /media/local/floorplan/home.svg\nstylesheet: /media/local/floorplan/home.css\nrules: []'
-              : path.includes('.css')
-              ? '#room { fill: blue; }'
-              : '<svg xmlns="http://www.w3.org/2000/svg"><path id="room"/></svg>'
-          )
+      .mockResolvedValue(
+        new Response(
+          '<svg xmlns="http://www.w3.org/2000/svg"><path id="room"/></svg>'
+        )
       );
-    const publicFetch = jest.spyOn(globalThis, 'fetch');
+    const publicFetch = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (request) => {
+        const url = request instanceof Request ? request.url : String(request);
+        if (url.includes('.yaml')) {
+          return new Response(
+            'image: /media/local/floorplan/home.svg\nstylesheet: /local/floorplan/home.css\nrules: []'
+          );
+        }
+        if (url.includes('.css')) return new Response('#room { fill: blue; }');
+        throw new Error('Unexpected public request: ' + url);
+      });
     const element = new FloorplanElement();
-    element._config = '/media/local/floorplan/config.yaml';
+    element._config = '/local/floorplan/config.yaml';
     document.body.appendChild(element);
     try {
       await element.updateComplete;
@@ -178,8 +186,8 @@ describe('Authenticated media resources', () => {
         10,
         50
       );
-      expect(fetchWithAuth).toHaveBeenCalledTimes(3);
-      expect(publicFetch).not.toHaveBeenCalled();
+      expect(fetchWithAuth).toHaveBeenCalledTimes(1);
+      expect(publicFetch).toHaveBeenCalledTimes(2);
     } finally {
       element.remove();
     }
