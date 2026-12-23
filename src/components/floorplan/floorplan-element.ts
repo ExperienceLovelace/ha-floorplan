@@ -189,7 +189,14 @@ export class FloorplanElement extends LitElement {
   protected async updated(changedProperties: PropertyValues): Promise<void> {
     super.updated(changedProperties);
 
-    if (changedProperties.has('_config')) {
+    const initialHass =
+      !this.isDemo &&
+      changedProperties.has('hass') &&
+      !changedProperties.get('hass');
+    if (
+      (changedProperties.has('_config') || initialHass) &&
+      (this.isDemo || this.hass)
+    ) {
       await this._configChanged();
       await this.hassChanged(); // call hassChanged(), since hass may have been while _configChanged() was executing
     }
@@ -327,7 +334,8 @@ export class FloorplanElement extends LitElement {
           config,
           this.isDemo,
           this.examplespath,
-          useCache
+          useCache,
+          this.hass
         );
       } catch (err) {
         this.logError('CONFIG', `Error loading config: ${config}`);
@@ -525,7 +533,8 @@ export class FloorplanElement extends LitElement {
         stylesheetUrl,
         this.isDemo,
         this.examplespath,
-        useCache
+        useCache,
+        this.hass
       );
     } catch (err) {
       this.logError('STYLESHEET', `Error loading stylesheet: ${stylesheetUrl}`);
@@ -582,7 +591,8 @@ export class FloorplanElement extends LitElement {
         imageConfig.location,
         this.isDemo,
         this.examplespath,
-        imageConfig.cache
+        imageConfig.cache,
+        this.hass
       );
     } catch (err) {
       this.logError('IMAGE', `Error loading image: ${imageConfig.location}`);
@@ -832,7 +842,8 @@ export class FloorplanElement extends LitElement {
           imageUrl,
           this.isDemo,
           this.examplespath,
-          useCache
+          useCache,
+          this.hass
         );
       } catch (err) {
         this.logError('IMAGE', `Error loading image: ${imageUrl}`);

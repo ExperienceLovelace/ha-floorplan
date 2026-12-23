@@ -92,6 +92,27 @@ Floorplan also requires a CSS file, which can be configured using the `styleshee
 stylesheet: /local/floorplan/examples/home/home.css
 ```
 
+### Protected media
+
+SVG images and stylesheets can be stored in Home Assistant's protected media
+directory instead of the publicly accessible `www` directory. For example, put
+`home.svg` and `home.css` under `/media/floorplan/` and configure:
+
+```yaml
+image: /media/local/floorplan/home.svg
+stylesheet: /media/local/floorplan/home.css
+```
+
+Floorplan uses Home Assistant's authenticated fetch helper for same-origin
+`/media/` URLs. No access token or expiring signed URL needs to be stored in the
+configuration. Public `/local/` URLs, external resources and standalone demos
+continue to use ordinary fetching. The existing `cache` option also applies.
+
+This authenticates text resources fetched by Floorplan, not requests made
+directly by the browser for linked bitmap images, fonts or CSS `url(...)`
+resources. Embed images in the SVG for a self-contained protected floorplan, or
+provide a separate supported access mechanism for linked resources.
+
 ## Logging
 
 Logging comes in handy when trying to debug any Floorplan issues. Floorplan can display its own logging panel which can be configured using the `log_level` setting.

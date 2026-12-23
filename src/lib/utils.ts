@@ -1,4 +1,5 @@
 import yaml from 'js-yaml';
+import type { HomeAssistant } from './homeassistant/types';
 
 export class Utils {
   /***************************************************************************************************************************/
@@ -213,7 +214,8 @@ export class Utils {
     resourceUrl: string,
     isDemo: boolean,
     examplesPath: string,
-    useCache: boolean
+    useCache: boolean,
+    hass?: Pick<HomeAssistant, 'fetchWithAuth'>
   ): Promise<string> {
     if (examplesPath) {
       resourceUrl = resourceUrl.replace(
@@ -230,12 +232,27 @@ export class Utils {
     });
 
     try {
-      const response = await fetch(request);
+      const url = new URL(resourceUrl, window.location.href);
+      const privateMedia =
+        !isDemo &&
+        url.origin === window.location.origin &&
+        url.pathname.startsWith('/media/');
+      let response: Response;
+      if (privateMedia) {
+        if (!hass?.fetchWithAuth) {
+          throw new Error('Home Assistant authentication is unavailable');
+        }
+        response = await hass.fetchWithAuth(url.pathname + url.search, {
+          cache: useCache ? 'default' : 'no-store',
+        });
+      } else {
+        response = await fetch(request);
+      }
       if (response.ok || (isDemo && response.type === 'opaque')) {
         const text = await response.text();
         return text;
       } else {
-        throw new Error(`Error fetching resource`);
+        throw new Error(`Error fetching resource (HTTP ${response.status})`);
       }
     } catch (err) {
       throw new URIError(`${resourceUrl}: ${(err as Error).message}`);

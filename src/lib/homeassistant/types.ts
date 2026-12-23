@@ -233,7 +233,7 @@ export interface HomeAssistant {
     parameters?: Record<string, any>,
     headers?: Record<string, string>
   ): Promise<T>;
-  // fetchWithAuth(path: string, init?: Record<string, any>): Promise<Response>;
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   // sendWS(msg: MessageBase): void;
   callWS<T>(msg: MessageBase): Promise<T>;
   /*
